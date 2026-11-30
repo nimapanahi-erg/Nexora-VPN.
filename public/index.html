@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#160d2b"><title>Nexora VPN</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#10091e;--panel:#1d1233;--purple:#9b5cff;--pink:#d16cff;--muted:#b9accd}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -10%,#492078 0,transparent 55%),var(--bg);color:#fff;font-family:Tahoma,Arial,sans-serif;min-height:100vh}
+main{max-width:520px;margin:auto;padding:26px 18px 38px}.brand{text-align:center;padding:22px 10px 28px}.logo{width:76px;height:76px;margin:auto auto 14px;border-radius:25px;background:linear-gradient(145deg,#c77bff,#7138d6);display:grid;place-items:center;font-size:34px;box-shadow:0 12px 40px #8b43ed55}.brand h1{margin:0;font-size:27px;letter-spacing:.4px}.brand p{margin:9px 0 0;color:var(--muted);font-size:13px}
+.status{display:flex;align-items:center;justify-content:center;gap:8px;color:#cdb8ed;font-size:12px;margin:0 0 24px}.dot{width:7px;height:7px;border-radius:50%;background:#a7f3c1;box-shadow:0 0 12px #a7f3c1}
+.section-title{font-size:17px;margin:0 0 13px}.plans{display:grid;gap:12px}.card{background:linear-gradient(145deg,#24163d,#191029);border:1px solid #6f42a455;border-radius:19px;padding:17px;display:flex;align-items:center;justify-content:space-between;gap:12px}.card h3{margin:0 0 7px;font-size:15px}.card p{margin:0;color:var(--muted);font-size:12px}.price{color:#d8b8ff;font-weight:bold;font-size:15px;white-space:nowrap}.actions{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-top:22px}.action{border:1px solid #8050b966;background:#24163c;color:#fff;border-radius:15px;padding:15px 9px;font:inherit;font-size:13px;cursor:pointer}.action.primary{grid-column:1/-1;background:linear-gradient(100deg,#8c45e8,#bd68f4);border:0;font-weight:bold;padding:16px;box-shadow:0 8px 25px #9c50e633}.action:active{transform:scale(.985)}.foot{text-align:center;color:#8f7da8;font-size:11px;margin-top:25px}.notice{display:none;margin-top:14px;background:#302047;border:1px solid #8e5ac7;border-radius:12px;padding:12px;text-align:center;font-size:12px;color:#e5d3ff}
+</style></head>
+<body><main>
+<header class="brand"><div class="logo">✦</div><h1>NEXORA VPN</h1><p>اتصال امن، سریع و بدون دردسر</p></header>
+<div class="status"><span class="dot"></span> فروشگاه رسمی اشتراک Nexora</div>
+<h2 class="section-title">پلن اشتراک خودت رو انتخاب کن</h2>
+<section class="plans">
+<div class="card"><div><h3>اشتراک ۳۰ روزه</h3><p>مناسب استفاده روزمره</p></div><div class="price">۴۰۰٬۰۰۰ ریال</div></div>
+<div class="card"><div><h3>اشتراک ۹۰ روزه</h3><p>انتخاب اقتصادی‌تر</p></div><div class="price">۵۰۰٬۰۰۰ ریال</div></div>
+<div class="card"><div><h3>اشتراک ۱۸۰ روزه</h3><p>برای استفاده بلندمدت</p></div><div class="price">۱۵۰٬۰۰۰ ریال</div></div>
+</section>
+<div class="actions">
+<button class="action primary" onclick="send('buy')">💜 خرید یا تمدید اشتراک</button>
+<button class="action" onclick="send('account')">👤 حساب کاربری</button>
+<button class="action" onclick="send('guide')">📖 راهنمای خرید</button>
+<button class="action" style="grid-column:1/-1" onclick="send('support')">🎧 ارتباط با پشتیبانی</button>
+</div>
+<div id="notice" class="notice">برای ادامه، این صفحه را از داخل ربات تلگرام باز کن.</div>
+<p class="foot">Nexora VPN · تجربه‌ای با رنگ بنفش 💜</p>
+</main>
+<script>
+const tg=window.Telegram?.WebApp;
+if(tg){tg.ready();tg.expand();try{tg.setHeaderColor('#160d2b');tg.setBackgroundColor('#10091e')}catch(e){}}
+function send(action){if(tg?.initData){tg.sendData(JSON.stringify({action}));}else{document.getElementById('notice').style.display='block';}}
+</script></body></html>
