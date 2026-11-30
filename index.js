@@ -50,7 +50,7 @@ bot.command("start", async (ctx) => {
   db.users[String(ctx.from.id)] = { id: ctx.from.id, name: ctx.from.first_name || "", username: ctx.from.username || "" };
   await saveDb();
   await ctx.reply(
-    `سلام ${ctx.from.first_name || "دوست عزیز"}! 👋\n\n💜 به Nexora VPN خوش اومدی 💜\n\n🟣 برای خرید یا دریافت راهنما از منوی زیر استفاده کن.`,
+    `╭━━━━━━━━━━━━━━━━━━╮\n       💜 NEXORA VPN 💜\n╰━━━━━━━━━━━━━━━━━━╯\n\nسلام ${ctx.from.first_name || "دوست عزیز"}! 👋\n\n🟣 به دنیای اتصال آزاد خوش اومدی\n\n┏━━━━━━━━━━━━━━━━━━┓\n┃  🛒 خرید و تمدید اشتراک\n┃  👤 مدیریت حساب کاربری\n┃  🎧 پشتیبانی و راهنما\n┗━━━━━━━━━━━━━━━━━━┛\n\n💜 یکی از گزینه‌های زیر رو انتخاب کن.`,
     { reply_markup: mainMenu() }
   );
 });
