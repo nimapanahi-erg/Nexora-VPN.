@@ -1,11 +1,13 @@
 import { Bot, InlineKeyboard } from "grammy";
 import fs from "node:fs/promises";
+import http from "node:http";
 
 const TOKEN = process.env.BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN;
 const ADMIN_ID = Number(process.env.ADMIN_ID || 0);
 const PAYMENT_TEXT = process.env.PAYMENT_TEXT || "اطلاعات پرداخت هنوز توسط مدیریت تنظیم نشده است.";
 const SUPPORT_TEXT = process.env.SUPPORT_TEXT || "برای پشتیبانی با مدیر ربات تماس بگیرید.";
 const DB_FILE = process.env.DB_FILE || "./nexora-data.json";
+const WEBAPP_URL = process.env.WEBAPP_URL || "";
 
 if (!TOKEN) throw new Error("BOT_TOKEN / TELEGRAM_BOT_TOKEN is missing");
 if (!ADMIN_ID) console.warn("ADMIN_ID is not set. Admin features are disabled.");
@@ -32,11 +34,15 @@ async function loadDb() {
 async function saveDb() {
   await fs.writeFile(DB_FILE, JSON.stringify(db, null, 2), "utf8");
 }
-const mainMenu = () => new InlineKeyboard()
-  .text("💜 🛒 خرید اشتراک", "buy").row()
-  .text("🟣 🔄 تمدید اشتراک", "buy").row()
-  .text("💜 حساب کاربری", "account").text("🟣 راهنما", "guide").row()
-  .text("💜 🎧 پشتیبانی", "support");
+const mainMenu = () => {
+  const kb = new InlineKeyboard();
+  if (WEBAPP_URL) kb.webApp("💜 ورود به فروشگاه بنفش", WEBAPP_URL).row();
+  return kb
+    .text("💜 🛒 خرید اشتراک", "buy").row()
+    .text("🟣 🔄 تمدید اشتراک", "buy").row()
+    .text("💜 حساب کاربری", "account").text("🟣 راهنما", "guide").row()
+    .text("💜 🎧 پشتیبانی", "support");
+};
 const money = (n) => n.toLocaleString("en-US") + " ریال";
 const isAdmin = (ctx) => ADMIN_ID && ctx.from?.id === ADMIN_ID;
 
@@ -47,6 +53,27 @@ bot.command("start", async (ctx) => {
     `سلام ${ctx.from.first_name || "دوست عزیز"}! 👋\n\n💜 به Nexora VPN خوش اومدی 💜\n\n🟣 برای خرید یا دریافت راهنما از منوی زیر استفاده کن.`,
     { reply_markup: mainMenu() }
   );
+});
+bot.on("message:web_app_data", async (ctx) => {
+  let payload;
+  try { payload = JSON.parse(ctx.message.web_app_data.data); } catch { return ctx.reply("درخواست نامعتبر بود. دوباره از منوی ربات وارد شو."); }
+  const action = payload?.action;
+  if (action === "buy") {
+    const kb = new InlineKeyboard();
+    for (const p of plans) {
+      const price = p.price > 0 ? money(p.price) : "قیمت تنظیم نشده";
+      kb.text(`${p.title} — ${price}`, `plan:${p.id}`).row();
+    }
+    return ctx.reply("یکی از پلن‌ها را برای خرید یا تمدید انتخاب کن:", { reply_markup: kb });
+  }
+  if (action === "account") {
+    const orders = Object.values(db.orders).filter(o => o.userId === ctx.from.id);
+    const latest = orders.sort((a,b) => b.createdAt.localeCompare(a.createdAt))[0];
+    return ctx.reply(`👤 حساب کاربری\\nشناسه: ${ctx.from.id}\\nتعداد سفارش‌ها: ${orders.length}\\nآخرین سفارش: ${latest ? latest.id + " — " + latest.status : "نداری"}`);
+  }
+  if (action === "guide") return ctx.reply("📖 راهنما\\n۱) پلن موردنظر را انتخاب کن.\\n۲) مبلغ را واریز کن.\\n۳) تصویر رسید را ارسال کن.\\n۴) پس از تأیید، کانفیگ برایت ارسال می‌شود.");
+  if (action === "support") return ctx.reply(SUPPORT_TEXT);
+  return ctx.reply("برای استفاده از فروشگاه، دوباره /start را بزن.");
 });
 bot.command("id", (ctx) => ctx.reply(`شناسه تلگرام شما: ${ctx.from.id}`));
 bot.command("help", (ctx) => ctx.reply("برای شروع /start را بزنید."));
@@ -161,3 +188,16 @@ bot.catch((err) => console.error("Nexora bot error:", err));
 await loadDb();
 bot.start();
 console.log("Nexora VPN is running.");
+
+// Serve the purple Telegram Mini App storefront over the hosting platform's HTTPS domain.
+const webServer = http.createServer(async (req, res) => {
+  if (req.url === "/" || req.url === "/index.html") {
+    try {
+      const page = await fs.readFile(new URL("./public/index.html", import.meta.url));
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+      res.end(page);
+    } catch { res.writeHead(500); res.end("Storefront is not available."); }
+  } else if (req.url === "/health") { res.writeHead(200); res.end("ok"); }
+  else { res.writeHead(404); res.end("Not found"); }
+});
+webServer.listen(Number(process.env.PORT || 3000), "0.0.0.0", () => console.log("Nexora storefront server is running."));
