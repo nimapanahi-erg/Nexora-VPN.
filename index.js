@@ -33,10 +33,10 @@ async function saveDb() {
   await fs.writeFile(DB_FILE, JSON.stringify(db, null, 2), "utf8");
 }
 const mainMenu = () => new InlineKeyboard()
-  .text("🛒 خرید اشتراک", "buy").row()
-  .text("🔄 تمدید اشتراک", "buy").row()
-  .text("👤 حساب کاربری", "account").text("📖 راهنما", "guide").row()
-  .text("🎧 پشتیبانی", "support");
+  .text("💜 🛒 خرید اشتراک", "buy").row()
+  .text("🟣 🔄 تمدید اشتراک", "buy").row()
+  .text("💜 حساب کاربری", "account").text("🟣 راهنما", "guide").row()
+  .text("💜 🎧 پشتیبانی", "support");
 const money = (n) => n.toLocaleString("en-US") + " ریال";
 const isAdmin = (ctx) => ADMIN_ID && ctx.from?.id === ADMIN_ID;
 
@@ -44,7 +44,7 @@ bot.command("start", async (ctx) => {
   db.users[String(ctx.from.id)] = { id: ctx.from.id, name: ctx.from.first_name || "", username: ctx.from.username || "" };
   await saveDb();
   await ctx.reply(
-    `سلام ${ctx.from.first_name || "دوست عزیز"}! 👋\n\nبه Nexora VPN خوش اومدی 💎\n\nبرای خرید یا دریافت راهنما از منوی زیر استفاده کن.`,
+    `سلام ${ctx.from.first_name || "دوست عزیز"}! 👋\n\n💜 به Nexora VPN خوش اومدی 💜\n\n🟣 برای خرید یا دریافت راهنما از منوی زیر استفاده کن.`,
     { reply_markup: mainMenu() }
   );
 });
