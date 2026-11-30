@@ -37,7 +37,7 @@ const mainMenu = () => new InlineKeyboard()
   .text("🔄 تمدید اشتراک", "buy").row()
   .text("👤 حساب کاربری", "account").text("📖 راهنما", "guide").row()
   .text("🎧 پشتیبانی", "support");
-const money = (n) => n.toLocaleString("en-US") + " تومان";
+const money = (n) => n.toLocaleString("en-US") + " ریال";
 const isAdmin = (ctx) => ADMIN_ID && ctx.from?.id === ADMIN_ID;
 
 bot.command("start", async (ctx) => {
