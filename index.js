@@ -14,9 +14,18 @@ if (!ADMIN_ID) console.warn("ADMIN_ID is not set. Admin features are disabled.")
 
 const bot = new Bot(TOKEN);
 const plans = [
-  { id: "p30", title: "اشتراک ۳۰ روزه", price: Number(process.env.PLAN_30_PRICE || 0), days: 30 },
-  { id: "p90", title: "اشتراک ۹۰ روزه", price: Number(process.env.PLAN_90_PRICE || 0), days: 90 },
-  { id: "p180", title: "اشتراک ۱۸۰ روزه", price: Number(process.env.PLAN_180_PRICE || 0), days: 180 }
+  { id: "eco30", category: "eco", title: "د اکونومی | ۱ ماهه | ۲۰۰ گیگ", price: 95000, days: 30 },
+  { id: "eco60", category: "eco", title: "د اکونومی | ۲ ماهه | ۴۰۰ گیگ", price: 170000, days: 60 },
+  { id: "tun10", category: "tunnel", title: "تانل ویژه | ۱۰ گیگ", price: 45000 },
+  { id: "tun20", category: "tunnel", title: "تانل ویژه | ۲۰ گیگ", price: 90000 },
+  { id: "tun30a", category: "tunnel", title: "تانل ویژه | ۳۰ گیگ (گزینه ۱)", price: 125000 },
+  { id: "tun30b", category: "tunnel", title: "تانل ویژه | ۳۰ گیگ (گزینه ۲)", price: 165000 },
+  { id: "tunCustom", category: "tunnel", title: "تانل ویژه | حجم دلخواه", custom: true, unitPrice: 3500 },
+  { id: "wg10", category: "wireguard", title: "وایرگارد | ۱۰ گیگ", price: 33000 },
+  { id: "wg20", category: "wireguard", title: "وایرگارد | ۲۰ گیگ", price: 62000 },
+  { id: "wg30", category: "wireguard", title: "وایرگارد | ۳۰ گیگ", price: 87000 },
+  { id: "wg40", category: "wireguard", title: "وایرگارد | ۴۰ گیگ", price: 108000 },
+  { id: "wgCustom", category: "wireguard", title: "وایرگارد | حجم دلخواه", custom: true, unitPrice: 2400 }
 ];
 
 let db = { orders: {}, users: {} };
@@ -43,7 +52,21 @@ const mainMenu = () => {
     .text("💜 حساب کاربری", "account").text("🟣 راهنما", "guide").row()
     .text("💜 🎧 پشتیبانی", "support");
 };
-const money = (n) => n.toLocaleString("en-US") + " ریال";
+const money = (n) => n.toLocaleString("en-US") + " تومان";
+const categoryNames = { eco: "🟣 د اکونومی", tunnel: "🔵 تانل ویژه", wireguard: "🟢 وایرگارد" };
+const categoryMenu = () => new InlineKeyboard()
+  .text("🟣 د اکونومی", "category:eco").row()
+  .text("🔵 تانل ویژه", "category:tunnel").row()
+  .text("🟢 وایرگارد", "category:wireguard").row()
+  .text("⬅️ بازگشت به منوی اصلی", "home");
+const productMenu = (category) => {
+  const kb = new InlineKeyboard();
+  for (const p of plans.filter(item => item.category === category)) {
+    const price = p.custom ? "حجم دلخواه · هر گیگ " + money(p.unitPrice) : money(p.price);
+    kb.text(p.title + " — " + price, "product:" + p.id).row();
+  }
+  return kb.text("⬅️ بازگشت به دسته‌بندی‌ها", "buy");
+};
 const isAdmin = (ctx) => ADMIN_ID && ctx.from?.id === ADMIN_ID;
 
 bot.command("start", async (ctx) => {
@@ -59,12 +82,7 @@ bot.on("message:web_app_data", async (ctx) => {
   try { payload = JSON.parse(ctx.message.web_app_data.data); } catch { return ctx.reply("درخواست نامعتبر بود. دوباره از منوی ربات وارد شو."); }
   const action = payload?.action;
   if (action === "buy") {
-    const kb = new InlineKeyboard();
-    for (const p of plans) {
-      const price = p.price > 0 ? money(p.price) : "قیمت تنظیم نشده";
-      kb.text(`${p.title} — ${price}`, `plan:${p.id}`).row();
-    }
-    return ctx.reply("یکی از پلن‌ها را برای خرید یا تمدید انتخاب کن:", { reply_markup: kb });
+    return ctx.reply("💎 کاتالوگ محصولات Nexora VPN\\n\\n🟣 د اکونومی\\n🔵 تانل ویژه\\n🟢 وایرگارد\\n\\nدسته موردنظرت رو انتخاب کن:", { reply_markup: categoryMenu() });
   }
   if (action === "account") {
     const orders = Object.values(db.orders).filter(o => o.userId === ctx.from.id);
@@ -80,19 +98,22 @@ bot.command("help", (ctx) => ctx.reply("برای شروع /start را بزنید
 
 bot.callbackQuery("buy", async (ctx) => {
   await ctx.answerCallbackQuery();
-  const kb = new InlineKeyboard();
-  for (const p of plans) {
-    const price = p.price > 0 ? money(p.price) : "قیمت تنظیم نشده";
-    kb.text(`${p.title} — ${price}`, `plan:${p.id}`).row();
-  }
-  kb.text("⬅️ بازگشت", "home");
-  await ctx.reply("یکی از پلن‌ها را انتخاب کن:", { reply_markup: kb });
+  await ctx.reply("💎 کاتالوگ محصولات Nexora VPN\\n\\n🟣 د اکونومی\\n🔵 تانل ویژه\\n🟢 وایرگارد\\n\\nدسته موردنظرت رو انتخاب کن:", { reply_markup: categoryMenu() });
 });
-bot.callbackQuery(/^plan:(.+)$/, async (ctx) => {
+bot.callbackQuery(/^category:(eco|tunnel|wireguard)$/, async (ctx) => {
+  await ctx.answerCallbackQuery();
+  const category = ctx.match[1];
+  const heading = categoryNames[category];
+  const items = plans.filter(p => p.category === category).map(p =>
+    p.custom ? "▫️ " + p.title + " — هر گیگ " + money(p.unitPrice) : "▫️ " + p.title + " — " + money(p.price)
+  ).join("\\n");
+  await ctx.reply("╭━━━━━━━━━━━━━━━━━━╮\\n   " + heading + " 💜\\n╰━━━━━━━━━━━━━━━━━━╯\\n\\n" + items + "\\n\\nبرای انتخاب محصول، یکی از دکمه‌های زیر رو بزن:", { reply_markup: productMenu(category) });
+});
+bot.callbackQuery(/^product:(.+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   const plan = plans.find(p => p.id === ctx.match[1]);
-  if (!plan) return ctx.reply("این پلن پیدا نشد.");
-  if (!plan.price) return ctx.reply("قیمت این پلن هنوز تنظیم نشده. لطفاً بعداً دوباره بررسی کن.");
+  if (!plan) return ctx.reply("این محصول پیدا نشد.");
+  if (plan.custom) return ctx.reply("💜 برای سفارش حجم دلخواه، لطفاً با پشتیبانی تماس بگیر.\\n" + SUPPORT_TEXT);
   const orderId = "NX" + Date.now().toString(36).toUpperCase();
   db.orders[orderId] = {
     id: orderId, userId: ctx.from.id, name: ctx.from.first_name || "",
@@ -102,7 +123,7 @@ bot.callbackQuery(/^plan:(.+)$/, async (ctx) => {
   await saveDb();
   waitingForReceipt.add(ctx.from.id);
   await ctx.reply(
-    `✅ سفارش شما ثبت شد\n\nکد سفارش: ${orderId}\nپلن: ${plan.title}\nمبلغ: ${money(plan.price)}\n\n${PAYMENT_TEXT}\n\nپس از پرداخت، تصویر رسید را همین‌جا ارسال کن. برای لغو /cancel را بزن.`
+    `╭━━━━━━━━━━━━━━━━━━╮\\n       💜 NEXORA VPN 💜\\n╰━━━━━━━━━━━━━━━━━━╯\\n\\n✅ سفارش شما ثبت شد\\n\\n📦 محصول: ${plan.title}\\n💰 مبلغ: ${money(plan.price)}\\n🧾 کد سفارش: ${orderId}\\n\\n${PAYMENT_TEXT}\\n\\n📨 پس از پرداخت، تصویر رسید را همین‌جا ارسال کن.\\nبرای لغو /cancel را بزن.`
   );
 });
 bot.command("cancel", async (ctx) => {
