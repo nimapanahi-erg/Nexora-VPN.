@@ -1,74 +1,163 @@
 import { Bot, InlineKeyboard } from "grammy";
+import fs from "node:fs/promises";
 
-const token = process.env.BOT_TOKEN;
+const TOKEN = process.env.BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN;
+const ADMIN_ID = Number(process.env.ADMIN_ID || 0);
+const PAYMENT_TEXT = process.env.PAYMENT_TEXT || "اطلاعات پرداخت هنوز توسط مدیریت تنظیم نشده است.";
+const SUPPORT_TEXT = process.env.SUPPORT_TEXT || "برای پشتیبانی با مدیر ربات تماس بگیرید.";
+const DB_FILE = process.env.DB_FILE || "./nexora-data.json";
 
-if (!token) {
-  throw new Error("BOT_TOKEN is missing!");
+if (!TOKEN) throw new Error("BOT_TOKEN / TELEGRAM_BOT_TOKEN is missing");
+if (!ADMIN_ID) console.warn("ADMIN_ID is not set. Admin features are disabled.");
+
+const bot = new Bot(TOKEN);
+const plans = [
+  { id: "p30", title: "اشتراک ۳۰ روزه", price: Number(process.env.PLAN_30_PRICE || 0), days: 30 },
+  { id: "p90", title: "اشتراک ۹۰ روزه", price: Number(process.env.PLAN_90_PRICE || 0), days: 90 },
+  { id: "p180", title: "اشتراک ۱۸۰ روزه", price: Number(process.env.PLAN_180_PRICE || 0), days: 180 }
+];
+
+let db = { orders: {}, users: {} };
+const waitingForReceipt = new Set();
+
+async function loadDb() {
+  try {
+    db = JSON.parse(await fs.readFile(DB_FILE, "utf8"));
+    if (!db.orders) db.orders = {};
+    if (!db.users) db.users = {};
+  } catch {
+    await saveDb();
+  }
 }
-
-const bot = new Bot(token);
-
-const keyboard = new InlineKeyboard()
-  .text("🛒 خرید اشتراک", "buy")
-  .row()
-  .text("🔄 تمدید اشتراک", "renew")
-  .row()
-  .text("👤 حساب کاربری", "account")
-  .row()
-  .text("💰 کیف پول", "wallet")
-  .row()
-  .text("📖 راهنما", "guide")
-  .row()
+async function saveDb() {
+  await fs.writeFile(DB_FILE, JSON.stringify(db, null, 2), "utf8");
+}
+const mainMenu = () => new InlineKeyboard()
+  .text("🛒 خرید اشتراک", "buy").row()
+  .text("🔄 تمدید اشتراک", "buy").row()
+  .text("👤 حساب کاربری", "account").text("📖 راهنما", "guide").row()
   .text("🎧 پشتیبانی", "support");
+const money = (n) => n.toLocaleString("en-US") + " تومان";
+const isAdmin = (ctx) => ADMIN_ID && ctx.from?.id === ADMIN_ID;
 
 bot.command("start", async (ctx) => {
+  db.users[String(ctx.from.id)] = { id: ctx.from.id, name: ctx.from.first_name || "", username: ctx.from.username || "" };
+  await saveDb();
   await ctx.reply(
-    `سلام ${ctx.from.first_name} عزیز! 👋
-
-به Nexora VPN خوش اومدی 💎
-
-برای استفاده از خدمات، از منوی زیر انتخاب کن:`,
-    { reply_markup: keyboard }
+    `سلام ${ctx.from.first_name || "دوست عزیز"}! 👋\n\nبه Nexora VPN خوش اومدی 💎\n\nبرای خرید یا دریافت راهنما از منوی زیر استفاده کن.`,
+    { reply_markup: mainMenu() }
   );
 });
-
-bot.command("help", async (ctx) => {
-  await ctx.reply("برای شروع دستور /start را ارسال کن.");
-});
+bot.command("id", (ctx) => ctx.reply(`شناسه تلگرام شما: ${ctx.from.id}`));
+bot.command("help", (ctx) => ctx.reply("برای شروع /start را بزنید."));
 
 bot.callbackQuery("buy", async (ctx) => {
   await ctx.answerCallbackQuery();
-  await ctx.reply("🛒 بخش خرید اشتراک به‌زودی فعال می‌شود.");
+  const kb = new InlineKeyboard();
+  for (const p of plans) {
+    const price = p.price > 0 ? money(p.price) : "قیمت تنظیم نشده";
+    kb.text(`${p.title} — ${price}`, `plan:${p.id}`).row();
+  }
+  kb.text("⬅️ بازگشت", "home");
+  await ctx.reply("یکی از پلن‌ها را انتخاب کن:", { reply_markup: kb });
 });
-
-bot.callbackQuery("renew", async (ctx) => {
+bot.callbackQuery(/^plan:(.+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
-  await ctx.reply("🔄 بخش تمدید اشتراک به‌زودی فعال می‌شود.");
+  const plan = plans.find(p => p.id === ctx.match[1]);
+  if (!plan) return ctx.reply("این پلن پیدا نشد.");
+  if (!plan.price) return ctx.reply("قیمت این پلن هنوز تنظیم نشده. لطفاً بعداً دوباره بررسی کن.");
+  const orderId = "NX" + Date.now().toString(36).toUpperCase();
+  db.orders[orderId] = {
+    id: orderId, userId: ctx.from.id, name: ctx.from.first_name || "",
+    planId: plan.id, plan: plan.title, price: plan.price,
+    status: "awaiting_receipt", createdAt: new Date().toISOString()
+  };
+  await saveDb();
+  waitingForReceipt.add(ctx.from.id);
+  await ctx.reply(
+    `✅ سفارش شما ثبت شد\n\nکد سفارش: ${orderId}\nپلن: ${plan.title}\nمبلغ: ${money(plan.price)}\n\n${PAYMENT_TEXT}\n\nپس از پرداخت، تصویر رسید را همین‌جا ارسال کن. برای لغو /cancel را بزن.`
+  );
 });
-
+bot.command("cancel", async (ctx) => {
+  waitingForReceipt.delete(ctx.from.id);
+  await ctx.reply("ارسال رسید لغو شد. برای شروع دوباره /start را بزن.");
+});
+bot.on(["message:photo", "message:document", "message:text"], async (ctx, next) => {
+  if (!waitingForReceipt.has(ctx.from.id) || ctx.from.id === ADMIN_ID) return next();
+  if (ctx.message.text?.startsWith("/")) return next();
+  const order = Object.values(db.orders).find(o => o.userId === ctx.from.id && o.status === "awaiting_receipt");
+  if (!order) { waitingForReceipt.delete(ctx.from.id); return next(); }
+  order.status = "receipt_submitted";
+  order.receiptMessageId = ctx.message.message_id;
+  await saveDb();
+  waitingForReceipt.delete(ctx.from.id);
+  await ctx.reply("📨 رسیدت دریافت شد و برای بررسی به مدیریت ارسال شد. بعد از تأیید، کانفیگ برایت فرستاده می‌شود.");
+  if (ADMIN_ID) {
+    const kb = new InlineKeyboard().text("✅ تأیید پرداخت", `approve:${order.id}`).text("❌ رد رسید", `reject:${order.id}`);
+    await bot.api.sendMessage(ADMIN_ID,
+      `🧾 رسید جدید\nسفارش: ${order.id}\nکاربر: ${order.name}\nشناسه: ${order.userId}\nپلن: ${order.plan}\nمبلغ: ${money(order.price)}\n\nبرای ارسال کانفیگ: /deliver ${order.id} CONFIG`,
+      { reply_markup: kb }
+    );
+    await bot.api.copyMessage(ADMIN_ID, ctx.chat.id, ctx.message.message_id).catch(() => {});
+  }
+});
+bot.callbackQuery(/^approve:(.+)$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: "دسترسی ندارید", show_alert: true });
+  const order = db.orders[ctx.match[1]];
+  if (!order) return ctx.answerCallbackQuery({ text: "سفارش پیدا نشد", show_alert: true });
+  order.status = "paid";
+  await saveDb();
+  await ctx.answerCallbackQuery("پرداخت تأیید شد");
+  await ctx.reply(`پرداخت سفارش ${order.id} تأیید شد. حالا کانفیگ را با دستور زیر ارسال کن:\n/deliver ${order.id} CONFIG`);
+  await bot.api.sendMessage(order.userId, "✅ پرداختت تأیید شد. کانفیگت در حال آماده‌سازی است.");
+});
+bot.callbackQuery(/^reject:(.+)$/, async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.answerCallbackQuery({ text: "دسترسی ندارید", show_alert: true });
+  const order = db.orders[ctx.match[1]];
+  if (!order) return ctx.answerCallbackQuery({ text: "سفارش پیدا نشد", show_alert: true });
+  order.status = "rejected";
+  await saveDb();
+  await ctx.answerCallbackQuery("رسید رد شد");
+  await bot.api.sendMessage(order.userId, "❌ رسید پرداخت تأیید نشد. لطفاً با پشتیبانی تماس بگیر.");
+});
+bot.command("deliver", async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.reply("این دستور فقط برای مدیریت فعال است.");
+  const parts = (ctx.message.text || "").split(" ");
+  const orderId = parts[1];
+  const config = parts.slice(2).join(" ").trim();
+  const order = db.orders[orderId];
+  if (!order || !config) return ctx.reply("فرمت صحیح:\n/deliver ORDER_ID CONFIG");
+  if (order.status !== "paid") return ctx.reply("ابتدا باید پرداخت سفارش را تأیید کنی.");
+  await bot.api.sendMessage(order.userId, `🎉 اشتراک Nexora VPN آماده است!\n\nپلن: ${order.plan}\nکانفیگ:\n${config}\n\nاز اتصال لذت ببر 💎`);
+  order.status = "delivered";
+  order.deliveredAt = new Date().toISOString();
+  await saveDb();
+  await ctx.reply(`✅ کانفیگ سفارش ${orderId} ارسال شد.`);
+});
 bot.callbackQuery("account", async (ctx) => {
   await ctx.answerCallbackQuery();
-  await ctx.reply(`👤 شناسه تلگرام شما: ${ctx.from.id}`);
+  const orders = Object.values(db.orders).filter(o => o.userId === ctx.from.id);
+  const latest = orders.sort((a,b) => b.createdAt.localeCompare(a.createdAt))[0];
+  await ctx.reply(`👤 حساب کاربری\nشناسه: ${ctx.from.id}\nتعداد سفارش‌ها: ${orders.length}\nآخرین سفارش: ${latest ? latest.id + " — " + latest.status : "نداری"}`);
 });
-
-bot.callbackQuery("wallet", async (ctx) => {
-  await ctx.answerCallbackQuery();
-  await ctx.reply("💰 موجودی کیف پول شما: ۰ تومان");
-});
-
 bot.callbackQuery("guide", async (ctx) => {
   await ctx.answerCallbackQuery();
-  await ctx.reply("📖 برای خرید اشتراک از بخش خرید استفاده کنید.");
+  await ctx.reply("📖 راهنما\n۱) پلن موردنظر را انتخاب کن.\n۲) مبلغ را طبق اطلاعات پرداخت واریز کن.\n۳) تصویر رسید را ارسال کن.\n۴) پس از تأیید، کانفیگ برایت ارسال می‌شود.");
 });
-
 bot.callbackQuery("support", async (ctx) => {
   await ctx.answerCallbackQuery();
-  await ctx.reply("🎧 برای پشتیبانی با مدیر ربات تماس بگیرید.");
+  await ctx.reply(SUPPORT_TEXT);
 });
-
-bot.catch((err) => {
-  console.error("Bot error:", err);
+bot.callbackQuery("home", async (ctx) => {
+  await ctx.answerCallbackQuery();
+  await ctx.reply("منوی اصلی:", { reply_markup: mainMenu() });
 });
-
+bot.command("admin", async (ctx) => {
+  if (!isAdmin(ctx)) return ctx.reply("دسترسی ندارید.");
+  const pending = Object.values(db.orders).filter(o => ["receipt_submitted", "paid"].includes(o.status));
+  await ctx.reply(`پنل مدیریت Nexora VPN\nتعداد کاربران ثبت‌شده: ${Object.keys(db.users).length}\nسفارش‌های در انتظار/تأییدشده: ${pending.length}\n\nارسال کانفیگ:\n/deliver ORDER_ID CONFIG`);
+});
+bot.catch((err) => console.error("Nexora bot error:", err));
+await loadDb();
 bot.start();
-console.log("Nexora VPN is running!");
+console.log("Nexora VPN is running.");
