@@ -45,12 +45,11 @@ async function saveDb() {
 }
 const mainMenu = () => {
   const kb = new InlineKeyboard();
-  if (WEBAPP_URL) kb.webApp("💜 ورود به فروشگاه بنفش", WEBAPP_URL).row();
+  if (WEBAPP_URL) kb.webApp("💜 فروشگاه Nexora", WEBAPP_URL).row();
   return kb
-    .text("💜 🛒 خرید اشتراک", "buy").row()
-    .text("🟣 🔄 تمدید اشتراک", "buy").row()
-    .text("💜 حساب کاربری", "account").text("🟣 راهنما", "guide").row()
-    .text("💜 🎧 پشتیبانی", "support");
+    .text("🛍 خرید اشتراک", "buy").text("🔄 تمدید اشتراک", "buy").row()
+    .text("👤 حساب من", "account").text("📘 راهنما", "guide").row()
+    .text("🎧 پشتیبانی", "support");
 };
 const money = (n) => n.toLocaleString("en-US") + " تومان";
 const categoryNames = { eco: "🟣 د اکونومی", tunnel: "🔵 تانل ویژه", wireguard: "🟢 وایرگارد" };
@@ -58,15 +57,18 @@ const categoryMenu = () => new InlineKeyboard()
   .text("🟣 د اکونومی", "category:eco").row()
   .text("🔵 تانل ویژه", "category:tunnel").row()
   .text("🟢 وایرگارد", "category:wireguard").row()
-  .text("⬅️ بازگشت به منوی اصلی", "home");
+  .text("🏠 منوی اصلی", "home");
 const productMenu = (category) => {
   const kb = new InlineKeyboard();
   for (const p of plans.filter(item => item.category === category)) {
-    const price = p.custom ? "حجم دلخواه · هر گیگ " + money(p.unitPrice) : money(p.price);
-    kb.text(p.title + " — " + price, "product:" + p.id).row();
+    const shortName = p.custom ? "📦 حجم دلخواه" : p.title.replace("د اکونومی | ", "").replace("تانل ویژه | ", "").replace("وایرگارد | ", "");
+    const price = p.custom ? "هر گیگ " + money(p.unitPrice) : money(p.price);
+    kb.text(shortName + " · " + price, "product:" + p.id).row();
   }
-  return kb.text("⬅️ بازگشت به دسته‌بندی‌ها", "buy");
+  return kb.text("⬅️ دسته‌بندی‌ها", "buy").text("🏠 خانه", "home");
 };
+const catalogText = "╭──────────────╮\\n   💜 فروشگاه NEXORA\\n╰──────────────╯\\n\\nیکی از سرویس‌ها رو انتخاب کن:";
+const statusLabel = (status) => ({ awaiting_receipt: "در انتظار رسید", receipt_submitted: "رسید ارسال شده", paid: "پرداخت تأیید شده", rejected: "رسید رد شده", delivered: "تحویل شده" }[status] || status);
 const isAdmin = (ctx) => ADMIN_ID && ctx.from?.id === ADMIN_ID;
 
 bot.command("start", async (ctx) => {
@@ -81,15 +83,13 @@ bot.on("message:web_app_data", async (ctx) => {
   let payload;
   try { payload = JSON.parse(ctx.message.web_app_data.data); } catch { return ctx.reply("درخواست نامعتبر بود. دوباره از منوی ربات وارد شو."); }
   const action = payload?.action;
-  if (action === "buy") {
-    return ctx.reply("💎 کاتالوگ محصولات Nexora VPN\\n\\n🟣 د اکونومی\\n🔵 تانل ویژه\\n🟢 وایرگارد\\n\\nدسته موردنظرت رو انتخاب کن:", { reply_markup: categoryMenu() });
-  }
+  if (action === "buy") return ctx.reply(catalogText, { reply_markup: categoryMenu() });
   if (action === "account") {
     const orders = Object.values(db.orders).filter(o => o.userId === ctx.from.id);
     const latest = orders.sort((a,b) => b.createdAt.localeCompare(a.createdAt))[0];
-    return ctx.reply(`👤 حساب کاربری\\nشناسه: ${ctx.from.id}\\nتعداد سفارش‌ها: ${orders.length}\\nآخرین سفارش: ${latest ? latest.id + " — " + latest.status : "نداری"}`);
+    return ctx.reply(`╭──────────────╮\\n       👤 حساب من\\n╰──────────────╯\\n\\n🆔 شناسه: ${ctx.from.id}\\n📦 تعداد سفارش‌ها: ${orders.length}\\n🧾 آخرین سفارش: ${latest ? latest.id : "هنوز سفارشی نداری"}\\n📍 وضعیت: ${latest ? statusLabel(latest.status) : "—"}`);
   }
-  if (action === "guide") return ctx.reply("📖 راهنما\\n۱) پلن موردنظر را انتخاب کن.\\n۲) مبلغ را واریز کن.\\n۳) تصویر رسید را ارسال کن.\\n۴) پس از تأیید، کانفیگ برایت ارسال می‌شود.");
+  if (action === "guide") return ctx.reply("╭──────────────╮\\n        📘 راهنمای خرید\\n╰──────────────╯\\n\\n۱) سرویس و حجم دلخواهت رو انتخاب کن.\\n۲) مبلغ نمایش‌داده‌شده رو پرداخت کن.\\n۳) عکس رسید رو همین‌جا بفرست.\\n۴) بعد از بررسی، کانفیگ برات ارسال می‌شه.\\n\\nبرای لغو فرایند از /cancel استفاده کن.");
   if (action === "support") return ctx.reply(SUPPORT_TEXT);
   return ctx.reply("برای استفاده از فروشگاه، دوباره /start را بزن.");
 });
@@ -98,22 +98,25 @@ bot.command("help", (ctx) => ctx.reply("برای شروع /start را بزنید
 
 bot.callbackQuery("buy", async (ctx) => {
   await ctx.answerCallbackQuery();
-  await ctx.reply("💎 کاتالوگ محصولات Nexora VPN\\n\\n🟣 د اکونومی\\n🔵 تانل ویژه\\n🟢 وایرگارد\\n\\nدسته موردنظرت رو انتخاب کن:", { reply_markup: categoryMenu() });
+  await ctx.reply(catalogText, { reply_markup: categoryMenu() });
 });
 bot.callbackQuery(/^category:(eco|tunnel|wireguard)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   const category = ctx.match[1];
   const heading = categoryNames[category];
-  const items = plans.filter(p => p.category === category).map(p =>
-    p.custom ? "▫️ " + p.title + " — هر گیگ " + money(p.unitPrice) : "▫️ " + p.title + " — " + money(p.price)
-  ).join("\\n");
-  await ctx.reply("╭━━━━━━━━━━━━━━━━━━╮\\n   " + heading + " 💜\\n╰━━━━━━━━━━━━━━━━━━╯\\n\\n" + items + "\\n\\nبرای انتخاب محصول، یکی از دکمه‌های زیر رو بزن:", { reply_markup: productMenu(category) });
+  const items = plans.filter(p => p.category === category).map(p => {
+    const label = p.custom ? "حجم دلخواه" : p.title.replace("د اکونومی | ", "").replace("تانل ویژه | ", "").replace("وایرگارد | ", "");
+    const price = p.custom ? "هر گیگ " + money(p.unitPrice) : money(p.price);
+    return "▪️ " + label + "  |  " + price;
+  }).join("\\n");
+  const headingText = "╭──────────────╮\\n       " + heading + "\\n╰──────────────╯";
+  await ctx.reply(headingText + "\\n\\n" + items + "\\n\\nبرای ثبت سفارش، محصول رو از دکمه‌ها انتخاب کن:", { reply_markup: productMenu(category) });
 });
 bot.callbackQuery(/^product:(.+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   const plan = plans.find(p => p.id === ctx.match[1]);
   if (!plan) return ctx.reply("این محصول پیدا نشد.");
-  if (plan.custom) return ctx.reply("💜 برای سفارش حجم دلخواه، لطفاً با پشتیبانی تماس بگیر.\\n" + SUPPORT_TEXT);
+  if (plan.custom) return ctx.reply("╭──────────────╮\\n      📦 حجم دلخواه\\n╰──────────────╯\\n\\n💰 قیمت هر گیگ: " + money(plan.unitPrice) + "\\n\\nبرای ثبت حجم دلخواه با پشتیبانی هماهنگ کن:\\n" + SUPPORT_TEXT);
   const orderId = "NX" + Date.now().toString(36).toUpperCase();
   db.orders[orderId] = {
     id: orderId, userId: ctx.from.id, name: ctx.from.first_name || "",
@@ -123,7 +126,7 @@ bot.callbackQuery(/^product:(.+)$/, async (ctx) => {
   await saveDb();
   waitingForReceipt.add(ctx.from.id);
   await ctx.reply(
-    `╭━━━━━━━━━━━━━━━━━━╮\\n       💜 NEXORA VPN 💜\\n╰━━━━━━━━━━━━━━━━━━╯\\n\\n✅ سفارش شما ثبت شد\\n\\n📦 محصول: ${plan.title}\\n💰 مبلغ: ${money(plan.price)}\\n🧾 کد سفارش: ${orderId}\\n\\n${PAYMENT_TEXT}\\n\\n📨 پس از پرداخت، تصویر رسید را همین‌جا ارسال کن.\\nبرای لغو /cancel را بزن.`
+    `╭──────────────╮\\n       💜 سفارش شما\\n╰──────────────╯\\n\\n✅ سفارش با موفقیت ثبت شد.\\n\\n📦 محصول: ${plan.title}\\n💰 مبلغ قابل پرداخت: ${money(plan.price)}\\n🧾 کد سفارش: ${orderId}\\n\\n💳 اطلاعات پرداخت\\n${PAYMENT_TEXT}\\n\\n📨 بعد از پرداخت، تصویر رسید رو همین‌جا ارسال کن.\\nبرای لغو: /cancel`
   );
 });
 bot.command("cancel", async (ctx) => {
@@ -139,7 +142,7 @@ bot.on(["message:photo", "message:document", "message:text"], async (ctx, next) 
   order.receiptMessageId = ctx.message.message_id;
   await saveDb();
   waitingForReceipt.delete(ctx.from.id);
-  await ctx.reply("📨 رسیدت دریافت شد و برای بررسی به مدیریت ارسال شد. بعد از تأیید، کانفیگ برایت فرستاده می‌شود.");
+  await ctx.reply("╭──────────────╮\\n       📨 رسید دریافت شد\\n╰──────────────╯\\n\\nرسید پرداختت برای بررسی ارسال شد.\\nبعد از تأیید، کانفیگت برات فرستاده می‌شه. 💜");
   if (ADMIN_ID) {
     const kb = new InlineKeyboard().text("✅ تأیید پرداخت", `approve:${order.id}`).text("❌ رد رسید", `reject:${order.id}`);
     await bot.api.sendMessage(ADMIN_ID,
@@ -198,7 +201,7 @@ bot.callbackQuery("support", async (ctx) => {
 });
 bot.callbackQuery("home", async (ctx) => {
   await ctx.answerCallbackQuery();
-  await ctx.reply("منوی اصلی:", { reply_markup: mainMenu() });
+  await ctx.reply("╭──────────────╮\\n       💜 NEXORA VPN\\n╰──────────────╯\\n\\nاز منوی زیر یکی از گزینه‌ها رو انتخاب کن:", { reply_markup: mainMenu() });
 });
 bot.command("admin", async (ctx) => {
   if (!isAdmin(ctx)) return ctx.reply("دسترسی ندارید.");
