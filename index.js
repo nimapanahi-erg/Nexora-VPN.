@@ -44,12 +44,18 @@ async function saveDb() {
   await fs.writeFile(DB_FILE, JSON.stringify(db, null, 2), "utf8");
 }
 const mainMenu = () => {
-  const kb = new InlineKeyboard();
-  if (WEBAPP_URL) kb.webApp("💜 فروشگاه Nexora", WEBAPP_URL).row();
-  return kb
-    .text("🛍 خرید اشتراک", "buy").text("🔄 تمدید اشتراک", "buy").row()
-    .text("👤 حساب من", "account").text("📘 راهنما", "guide").row()
-    .text("🎧 پشتیبانی", "support");
+  const rows = [];
+  if (WEBAPP_URL) rows.push([{ text: "💜 فروشگاه Nexora", web_app: { url: WEBAPP_URL } }]);
+  rows.push([
+    { text: "🛍 خرید اشتراک", callback_data: "buy", style: "danger" },
+    { text: "🔄 تمدید اشتراک", callback_data: "buy" }
+  ]);
+  rows.push([
+    { text: "👤 حساب من", callback_data: "account" },
+    { text: "📘 راهنما", callback_data: "guide" }
+  ]);
+  rows.push([{ text: "🎧 پشتیبانی", callback_data: "support" }]);
+  return { inline_keyboard: rows };
 };
 const money = (n) => n.toLocaleString("en-US") + " تومان";
 const categoryNames = { eco: "🟣 د اکونومی", tunnel: "🔵 تانل ویژه", wireguard: "🟢 وایرگارد" };
