@@ -129,6 +129,8 @@ bot.on("message:web_app_data", async (ctx) => {
 bot.command("id", (ctx) => ctx.reply(`شناسه تلگرام شما: ${ctx.from.id}`));
 bot.command("help", (ctx) => ctx.reply("برای شروع /start را بزنید."));
 
+bot.callbackQuery("catalog:noop", async (ctx) => { await ctx.answerCallbackQuery(); });
+
 bot.callbackQuery("buy", async (ctx) => {
   await ctx.answerCallbackQuery();
   await ctx.reply(catalogText, { reply_markup: catalogMenu() });
