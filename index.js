@@ -67,7 +67,28 @@ const productMenu = (category) => {
   }
   return kb.text("⬅️ دسته‌بندی‌ها", "buy").text("🏠 خانه", "home");
 };
-const catalogText = "╭──────────────╮\n   💜 فروشگاه NEXORA\n╰──────────────╯\n\nیکی از سرویس‌ها رو انتخاب کن:";
+const catalogText = "╭──────────────╮\\n   💜 فروشگاه NEXORA\\n╰──────────────╯\\n\\nمحصول موردنظرت رو از فهرست زیر انتخاب کن:";
+const styledButton = (text, data, style) => ({ text, callback_data: data, style });
+const catalogMenu = () => {
+  const rows = [[
+    styledButton("🛍 محصول", "catalog:noop", "primary"),
+    styledButton("💰 مبلغ", "catalog:noop", "primary")
+  ]];
+  plans.forEach((p, i) => {
+    const name = p.title.replace("د اکونومی | ", "").replace("تانل ویژه | ", "").replace("وایرگارد | ", "");
+    const price = p.custom ? "هر گیگ " + money(p.unitPrice) : money(p.price);
+    const style = p.custom ? "danger" : (i % 2 === 0 ? "primary" : "success");
+    rows.push([
+      styledButton(name, "product:" + p.id, style),
+      styledButton(price, "product:" + p.id, style)
+    ]);
+  });
+  rows.push([
+    styledButton("🏠 منوی اصلی", "home", "primary"),
+    styledButton("🎧 پشتیبانی", "support", "success")
+  ]);
+  return { inline_keyboard: rows };
+};
 const statusLabel = (status) => ({ awaiting_receipt: "در انتظار رسید", receipt_submitted: "رسید ارسال شده", paid: "پرداخت تأیید شده", rejected: "رسید رد شده", delivered: "تحویل شده" }[status] || status);
 const isAdmin = (ctx) => ADMIN_ID && ctx.from?.id === ADMIN_ID;
 
@@ -95,7 +116,7 @@ bot.on("message:web_app_data", async (ctx) => {
   let payload;
   try { payload = JSON.parse(ctx.message.web_app_data.data); } catch { return ctx.reply("درخواست نامعتبر بود. دوباره از منوی ربات وارد شو."); }
   const action = payload?.action;
-  if (action === "buy") return ctx.reply(catalogText, { reply_markup: categoryMenu() });
+  if (action === "buy") return ctx.reply(catalogText, { reply_markup: catalogMenu() });
   if (action === "account") {
     const orders = Object.values(db.orders).filter(o => o.userId === ctx.from.id);
     const latest = orders.sort((a,b) => b.createdAt.localeCompare(a.createdAt))[0];
@@ -110,7 +131,7 @@ bot.command("help", (ctx) => ctx.reply("برای شروع /start را بزنید
 
 bot.callbackQuery("buy", async (ctx) => {
   await ctx.answerCallbackQuery();
-  await ctx.reply(catalogText, { reply_markup: categoryMenu() });
+  await ctx.reply(catalogText, { reply_markup: catalogMenu() });
 });
 bot.callbackQuery(/^category:(eco|tunnel|wireguard)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
