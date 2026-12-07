@@ -4,7 +4,12 @@ import http from "node:http";
 
 const TOKEN = process.env.BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN;
 const ADMIN_ID = Number(process.env.ADMIN_ID || 0);
+const PAYMENT_CARD_NUMBER = process.env.PAYMENT_CARD_NUMBER || "";
+const PAYMENT_CARD_HOLDER = process.env.PAYMENT_CARD_HOLDER || "";
 const PAYMENT_TEXT = process.env.PAYMENT_TEXT || "اطلاعات پرداخت هنوز توسط مدیریت تنظیم نشده است.";
+const paymentInfo = () => PAYMENT_CARD_NUMBER && PAYMENT_CARD_HOLDER
+  ? `💳 کارت‌به‌کارت\n\n🏦 شماره کارت:\n${PAYMENT_CARD_NUMBER}\n\n👤 به نام:\n${PAYMENT_CARD_HOLDER}\n\n⚠️ لطفاً مبلغ دقیق سفارش را واریز کن.`
+  : PAYMENT_TEXT;
 const SUPPORT_TEXT = process.env.SUPPORT_TEXT || "برای پشتیبانی با مدیر ربات تماس بگیرید.";
 const DB_FILE = process.env.DB_FILE || "./nexora-data.json";
 const WEBAPP_URL = process.env.WEBAPP_URL || "";
@@ -171,7 +176,7 @@ bot.callbackQuery(/^product:(.+)$/, async (ctx) => {
   await saveDb();
   waitingForReceipt.add(ctx.from.id);
   await ctx.reply(
-    `╭──────────────╮\n       💜 سفارش شما\n╰──────────────╯\n\n✅ سفارش با موفقیت ثبت شد.\n\n📦 محصول: ${plan.title}\n💰 مبلغ قابل پرداخت: ${money(plan.price)}\n🧾 کد سفارش: ${orderId}\n\n💳 اطلاعات پرداخت\n${PAYMENT_TEXT}\n\n📨 بعد از پرداخت، تصویر رسید رو همین‌جا ارسال کن.\nبرای لغو: /cancel`
+    `╭──────────────╮\n       💜 سفارش شما\n╰──────────────╯\n\n✅ سفارش با موفقیت ثبت شد.\n\n📦 محصول: ${plan.title}\n💰 مبلغ قابل پرداخت: ${money(plan.price)}\n🧾 کد سفارش: ${orderId}\n\n💳 اطلاعات پرداخت\n${paymentInfo()}\n\n📨 بعد از پرداخت، تصویر رسید رو همین‌جا ارسال کن.\nبرای لغو: /cancel`
   );
 });
 bot.command("cancel", async (ctx) => {
