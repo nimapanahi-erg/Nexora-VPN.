@@ -14,13 +14,17 @@ if (!ADMIN_ID) console.warn("ADMIN_ID is not set. Admin features are disabled.")
 
 const bot = new Bot(TOKEN);
 const plans = [
-  { id: "eco30", category: "eco", title: "د اکونومی | ۱ ماهه | ۲۰۰ گیگ", price: 95000, days: 30 },
-  { id: "eco60", category: "eco", title: "د اکونومی | ۲ ماهه | ۴۰۰ گیگ", price: 170000, days: 60 },
   { id: "tun10", category: "tunnel", title: "تانل ویژه | ۱۰ گیگ", price: 45000 },
   { id: "tun20", category: "tunnel", title: "تانل ویژه | ۲۰ گیگ", price: 90000 },
-  { id: "tun30a", category: "tunnel", title: "تانل ویژه | ۳۰ گیگ (گزینه ۱)", price: 125000 },
-  { id: "tun30b", category: "tunnel", title: "تانل ویژه | ۳۰ گیگ (گزینه ۲)", price: 165000 },
+  { id: "tun30", category: "tunnel", title: "تانل ویژه | ۳۰ گیگ", price: 125000 },
+  { id: "tun40", category: "tunnel", title: "تانل ویژه | ۴۰ گیگ", price: 165000 },
   { id: "tunCustom", category: "tunnel", title: "تانل ویژه | حجم دلخواه", custom: true, unitPrice: 3500 },
+  { id: "ideal10", category: "ideal", title: "ایده‌آل | ۱۰ گیگ", price: 25000 },
+  { id: "ideal20", category: "ideal", title: "ایده‌آل | ۲۰ گیگ", price: 49000 },
+  { id: "ideal40", category: "ideal", title: "ایده‌آل | ۴۰ گیگ", price: 59000 },
+  { id: "ideal50", category: "ideal", title: "ایده‌آل | ۵۰ گیگ", price: 69000 },
+  { id: "ideal60", category: "ideal", title: "ایده‌آل | ۶۰ گیگ", price: 79000 },
+  { id: "idealCustom", category: "ideal", title: "ایده‌آل | حجم دلخواه", custom: true, unitPrice: 1500 },
   { id: "wg10", category: "wireguard", title: "وایرگارد | ۱۰ گیگ", price: 33000 },
   { id: "wg20", category: "wireguard", title: "وایرگارد | ۲۰ گیگ", price: 62000 },
   { id: "wg30", category: "wireguard", title: "وایرگارد | ۳۰ گیگ", price: 87000 },
@@ -58,11 +62,11 @@ const mainMenu = () => {
   return { inline_keyboard: rows };
 };
 const money = (n) => n.toLocaleString("en-US") + " تومان";
-const categoryNames = { eco: "🟣 د اکونومی", tunnel: "🔵 تانل ویژه", wireguard: "🟢 وایرگارد" };
+const categoryNames = { tunnel: "🔵 تانل ویژه", ideal: "🟣 ایده‌آل", wireguard: "🟢 وایرگارد" };
 const categoryMenu = () => new InlineKeyboard()
-  .text("🟣 د اکونومی", "category:eco").row()
-  .text("🔵 تانل ویژه", "category:tunnel").row()
-  .text("🟢 وایرگارد", "category:wireguard").row()
+  .text("🔵 تانل ویژه | حجمی", "category:tunnel").row()
+  .text("🟣 ایده‌آل | حجمی", "category:ideal").row()
+  .text("🟢 وایرگارد | حجمی", "category:wireguard").row()
   .text("🏠 منوی اصلی", "home");
 const productMenu = (category) => {
   const kb = new InlineKeyboard();
@@ -139,9 +143,9 @@ bot.callbackQuery("catalog:noop", async (ctx) => { await ctx.answerCallbackQuery
 
 bot.callbackQuery("buy", async (ctx) => {
   await ctx.answerCallbackQuery();
-  await ctx.reply(catalogText, { reply_markup: catalogMenu() });
+  await ctx.reply("╭──────────────╮\n       💜 انتخاب نوع محصول\n╰──────────────╯\n\nیکی از سرویس‌های زیر رو انتخاب کن:", { reply_markup: categoryMenu() });
 });
-bot.callbackQuery(/^category:(eco|tunnel|wireguard)$/, async (ctx) => {
+bot.callbackQuery(/^category:(tunnel|ideal|wireguard)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   const category = ctx.match[1];
   const heading = categoryNames[category];
