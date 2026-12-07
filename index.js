@@ -69,13 +69,20 @@ const categoryMenu = () => new InlineKeyboard()
   .text("🟢 وایرگارد | حجمی", "category:wireguard").row()
   .text("🏠 منوی اصلی", "home");
 const productMenu = (category) => {
-  const kb = new InlineKeyboard();
-  for (const p of plans.filter(item => item.category === category)) {
+  const style = ({ tunnel: "primary", ideal: "success", wireguard: "danger" })[category] || "primary";
+  const rows = plans.filter(item => item.category === category).map(p => {
     const shortName = p.custom ? "📦 حجم دلخواه" : p.title.replace("د اکونومی | ", "").replace("تانل ویژه | ", "").replace("وایرگارد | ", "");
     const price = p.custom ? "هر گیگ " + money(p.unitPrice) : money(p.price);
-    kb.text(shortName + " · " + price, "product:" + p.id).row();
-  }
-  return kb.text("⬅️ دسته‌بندی‌ها", "buy").text("🏠 خانه", "home");
+    return [
+      { text: shortName, callback_data: "product:" + p.id, style },
+      { text: price, callback_data: "product:" + p.id, style }
+    ];
+  });
+  rows.push([
+    { text: "⬅️ دسته‌بندی‌ها", callback_data: "buy", style: "primary" },
+    { text: "🏠 خانه", callback_data: "home", style: "primary" }
+  ]);
+  return { inline_keyboard: rows };
 };
 const catalogText = "╭──────────────╮\\n   💜 فروشگاه NEXORA\\n╰──────────────╯\\n\\nمحصول موردنظرت رو از فهرست زیر انتخاب کن:";
 const styledButton = (text, data, style) => ({ text, callback_data: data, style });
