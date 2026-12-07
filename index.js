@@ -149,13 +149,14 @@ bot.callbackQuery(/^category:(tunnel|ideal|wireguard)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   const category = ctx.match[1];
   const heading = categoryNames[category];
-  const items = plans.filter(p => p.category === category).map(p => {
+  const items = plans.filter(p => p.category === category).map((p, i) => {
     const label = p.custom ? "حجم دلخواه" : p.title.replace("د اکونومی | ", "").replace("تانل ویژه | ", "").replace("وایرگارد | ", "");
     const price = p.custom ? "هر گیگ " + money(p.unitPrice) : money(p.price);
-    return "▪️ " + label + "  |  " + price;
-  }).join("\n");
-  const headingText = "╭──────────────╮\n       " + heading + "\n╰──────────────╯";
-  await ctx.reply(headingText + "\n\n" + items + "\n\nبرای ثبت سفارش، محصول رو از دکمه‌ها انتخاب کن:", { reply_markup: productMenu(category) });
+    const marker = ["🟣", "💜", "🔮", "✨", "💎", "🌟"][i % 6];
+    return "╭──────────────\n" + marker + "  " + label + "\n💰 " + price + "\n╰──────────────";
+  }).join("\n\n");
+  const headingText = "╭━━━━━━━━━━━━━━━━╮\n     💜 " + heading + " 💜\n╰━━━━━━━━━━━━━━━━╯";
+  await ctx.reply(headingText + "\n\n" + items + "\n\n👇 یکی از دکمه‌های زیر رو برای ثبت سفارش بزن:", { reply_markup: productMenu(category) });
 });
 bot.callbackQuery(/^product:(.+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
