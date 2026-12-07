@@ -84,10 +84,11 @@ const catalogMenu = () => {
     styledButton("🛍 محصول", "catalog:noop", "primary"),
     styledButton("💰 مبلغ", "catalog:noop", "primary")
   ]];
-  plans.forEach((p, i) => {
+  const categoryStyles = { tunnel: "primary", ideal: "success", wireguard: "danger" };
+  plans.forEach((p) => {
     const name = p.title.replace("د اکونومی | ", "").replace("تانل ویژه | ", "").replace("وایرگارد | ", "");
     const price = p.custom ? "هر گیگ " + money(p.unitPrice) : money(p.price);
-    const style = p.custom ? "danger" : (i % 2 === 0 ? "primary" : "success");
+    const style = categoryStyles[p.category] || "primary";
     rows.push([
       styledButton(name, "product:" + p.id, style),
       styledButton(price, "product:" + p.id, style)
