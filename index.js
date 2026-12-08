@@ -29,7 +29,8 @@ const plans = [
   { id: "wg20", category: "wireguard", title: "وایرگارد | ۲۰ گیگ", price: 62000 },
   { id: "wg30", category: "wireguard", title: "وایرگارد | ۳۰ گیگ", price: 87000 },
   { id: "wg40", category: "wireguard", title: "وایرگارد | ۴۰ گیگ", price: 108000 },
-  { id: "wgCustom", category: "wireguard", title: "وایرگارد | حجم دلخواه", custom: true, unitPrice: 2400 }
+  { id: "wgCustom", category: "wireguard", title: "وایرگارد | حجم دلخواه", custom: true, unitPrice: 2400 },
+  { id: "special20", category: "discount", title: "🔥 فیلترشکن ویژه | 🇺🇸 آمریکا 🇹🇷 ترکیه 🇩🇪 آلمان", price: 20000 }
 ];
 
 let db = { orders: {}, users: {} };
@@ -62,14 +63,15 @@ const mainMenu = () => {
   return { inline_keyboard: rows };
 };
 const money = (n) => n.toLocaleString("en-US") + " تومان";
-const categoryNames = { tunnel: "🔵 تانل ویژه", ideal: "🟣 ایده‌آل", wireguard: "🟢 وایرگارد" };
+const categoryNames = { tunnel: "🔵 تانل ویژه", ideal: "🟣 ایده‌آل", wireguard: "🟢 وایرگارد", discount: "🔥 تخفیف ویژه" };
 const categoryMenu = () => new InlineKeyboard()
   .text("🔵 تانل ویژه | حجمی", "category:tunnel").row()
   .text("🟣 ایده‌آل | حجمی", "category:ideal").row()
   .text("🟢 وایرگارد | حجمی", "category:wireguard").row()
+  .text("🔥 تخفیف ویژه", "category:discount").row()
   .text("🏠 منوی اصلی", "home");
 const productMenu = (category) => {
-  const style = ({ tunnel: "primary", ideal: "success", wireguard: "danger" })[category] || "primary";
+  const style = "primary";
   const rows = plans.filter(item => item.category === category).map(p => {
     const shortName = p.custom ? "📦 حجم دلخواه" : p.title.replace("د اکونومی | ", "").replace("تانل ویژه | ", "").replace("وایرگارد | ", "");
     const price = p.custom ? "هر گیگ " + money(p.unitPrice) : money(p.price);
@@ -91,7 +93,7 @@ const catalogMenu = () => {
     styledButton("🛍 محصول", "catalog:noop", "primary"),
     styledButton("💰 مبلغ", "catalog:noop", "primary")
   ]];
-  const categoryStyles = { tunnel: "primary", ideal: "success", wireguard: "danger" };
+  const categoryStyles = { tunnel: "primary", ideal: "primary", wireguard: "primary", discount: "primary" };
   plans.forEach((p) => {
     const name = p.title.replace("د اکونومی | ", "").replace("تانل ویژه | ", "").replace("وایرگارد | ", "");
     const price = p.custom ? "هر گیگ " + money(p.unitPrice) : money(p.price);
@@ -153,7 +155,7 @@ bot.callbackQuery("buy", async (ctx) => {
   await ctx.answerCallbackQuery();
   await ctx.reply("╭──────────────╮\n       💜 انتخاب نوع محصول\n╰──────────────╯\n\nیکی از سرویس‌های زیر رو انتخاب کن:", { reply_markup: categoryMenu() });
 });
-bot.callbackQuery(/^category:(tunnel|ideal|wireguard)$/, async (ctx) => {
+bot.callbackQuery(/^category:(tunnel|ideal|wireguard|discount)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   const category = ctx.match[1];
   const heading = categoryNames[category];
